@@ -1,0 +1,45 @@
+name: unpack
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "traffic-kit.zip"
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack traffic-kit.zip
+        run: |
+          set -e
+          ls -la
+          unzip -o traffic-kit.zip
+          rm -f traffic-kit.zip
+          mkdir -p workflows-copy
+          src=""
+          for p in ".github/workflows/render-traffic.yml" ".github/workflows/render-traffic.yaml" "render-traffic.yml" "render-traffic.yaml" "workflows/render-traffic.yml" "workflows-copy/render-traffic.txt" "render-traffic.txt"; do
+            if [ -f "$p" ]; then src="$p"; break; fi
+          done
+          if [ -z "$src" ]; then
+            src="$(find . -path ./.git -prune -o -type f \( -iname '*render*traffic*.yml' -o -iname '*render*traffic*.yaml' -o -iname '*render*traffic*.txt' \) -print | head -n 1)"
+          fi
+          echo "Render workflow source: $src"
+          test -n "$src"
+          if [ "$src" != "workflows-copy/render-traffic.txt" ]; then
+            cp "$src" workflows-copy/render-traffic.txt
+          fi
+          echo "--- files after unzip ---"
+          find . -path ./.git -prune -o -type f -print | sort
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git reset -q -- .github/workflows/
+          git checkout -- .github/workflows/
+          git status --short
+          git commit -m "Unpack traffic-kit"
+          git push
